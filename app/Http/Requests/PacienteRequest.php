@@ -25,8 +25,10 @@ class PacienteRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $end = (array) $this->input('endereco', []);
+        if ($this->has('cpf')) { // só mexe no CPF se ele veio (na edição ele nem deve vir)
+            $this->merge(['cpf' => Cpf::digitos($this->input('cpf'))]);
+        }
         $this->merge([
-            'cpf' => Cpf::digitos($this->input('cpf')),
             'telefone' => preg_replace('/\D/', '', (string) $this->input('telefone')) ?: null,
             'endereco' => array_merge($end, [
                 'cep' => preg_replace('/\D/', '', (string) ($end['cep'] ?? '')) ?: null,
@@ -77,7 +79,7 @@ class PacienteRequest extends FormRequest
             'DataNasc' => $v['dataNasc'] ?? null,
             'InfAdicionais' => isset($v['infAdicionais']) ? trim($v['infAdicionais']) : null,
         ];
-        if (isset($v['cpf'])) {
+        if (! empty($v['cpf']) && $this->isMethod('post')) {
             $dados['CPF'] = $v['cpf']; // só na criação
         }
 
