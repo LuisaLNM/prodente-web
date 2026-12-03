@@ -1,8 +1,8 @@
 # API JSON do Prodente
 
 Todas as rotas começam com `/api`, recebem e devolvem JSON. O React usa o cliente `api` de
-`resources/js/lib/api.ts` (axios, com cookie de sessão + token CSRF automáticos).
-Formatos dos objetos: `resources/js/lib/types.ts`.
+`frontend/src/lib/api.ts` (axios, com cookie de sessão + token CSRF automáticos).
+Formatos dos objetos: `frontend/src/lib/types.ts`.
 
 Erros:
 - `422` validação → `{ message, errors: { campo: ["mensagem"] } }` (use `errosDeValidacao(e)`)
