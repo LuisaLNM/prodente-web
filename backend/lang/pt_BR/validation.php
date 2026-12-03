@@ -1,0 +1,125 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Mensagens de validação em português
+|--------------------------------------------------------------------------
+| O Laravel usa este arquivo quando APP_LOCALE=pt_BR. Sem ele, a tela
+| mostraria a chave crua (ex.: "validation.required") em vez da frase.
+| ":attribute" vira o nome amigável do campo (lista "attributes" no fim).
+*/
+
+return [
+    'accepted' => 'É preciso aceitar :attribute.',
+    'after' => ':Attribute deve ser uma data depois de :date.',
+    'after_or_equal' => ':Attribute deve ser igual ou posterior a :date.',
+    'alpha' => ':Attribute deve conter apenas letras.',
+    'alpha_dash' => ':Attribute deve conter apenas letras, números, hífen e sublinhado.',
+    'alpha_num' => ':Attribute deve conter apenas letras e números.',
+    'array' => ':Attribute está em formato inválido.',
+    'before' => ':Attribute deve ser uma data antes de :date.',
+    'before_or_equal' => ':Attribute deve ser igual ou anterior a :date.',
+    'between' => [
+        'numeric' => ':Attribute deve estar entre :min e :max.',
+        'string' => ':Attribute deve ter entre :min e :max caracteres.',
+        'array' => ':Attribute deve ter entre :min e :max itens.',
+    ],
+    'boolean' => ':Attribute deve ser verdadeiro ou falso.',
+    'confirmed' => 'A confirmação de :attribute não confere.',
+    'date' => ':Attribute não é uma data válida.',
+    'date_format' => ':Attribute está em formato inválido.',
+    'decimal' => ':Attribute deve ter :decimal casas decimais.',
+    'different' => ':Attribute e :other devem ser diferentes.',
+    'digits' => ':Attribute deve ter :digits dígitos.',
+    'digits_between' => ':Attribute deve ter entre :min e :max dígitos.',
+    'email' => 'Informe um e-mail válido.',
+    'exists' => 'Não encontramos :attribute informado (ou ele está desativado).',
+    'filled' => 'Preencha :attribute.',
+    'in' => 'Valor inválido para :attribute.',
+    'integer' => ':Attribute deve ser um número inteiro.',
+    'json' => ':Attribute deve ser um JSON válido.',
+    'max' => [
+        'numeric' => ':Attribute não pode ser maior que :max.',
+        'string' => ':Attribute pode ter no máximo :max caracteres.',
+        'array' => ':Attribute pode ter no máximo :max itens.',
+        'file' => ':Attribute pode ter no máximo :max KB.',
+    ],
+    'min' => [
+        'numeric' => ':Attribute deve ser no mínimo :min.',
+        'string' => ':Attribute deve ter pelo menos :min caracteres.',
+        'array' => ':Attribute deve ter pelo menos :min itens.',
+        'file' => ':Attribute deve ter pelo menos :min KB.',
+    ],
+    'multiple_of' => ':Attribute deve ser múltiplo de :value.',
+    'not_in' => 'Valor inválido para :attribute.',
+    'numeric' => ':Attribute deve ser um número.',
+    'password' => [
+        'letters' => 'A senha deve ter pelo menos uma letra.',
+        'mixed' => 'A senha deve ter letras maiúsculas e minúsculas.',
+        'numbers' => 'A senha deve ter pelo menos um número.',
+        'symbols' => 'A senha deve ter pelo menos um símbolo (ex.: @ # !).',
+        'uncompromised' => 'Esta senha já apareceu em vazamentos de dados. Escolha outra.',
+    ],
+    'present' => ':Attribute deve estar presente.',
+    'prohibited' => ':Attribute não pode ser alterado.',
+    'regex' => ':Attribute está em formato inválido.',
+    'required' => 'Preencha :attribute.',
+    'required_if' => 'Preencha :attribute.',
+    'required_with' => 'Preencha :attribute.',
+    'required_without' => 'Preencha :attribute.',
+    'same' => ':Attribute e :other devem ser iguais.',
+    'size' => [
+        'numeric' => ':Attribute deve ser :size.',
+        'string' => ':Attribute deve ter :size caracteres.',
+        'array' => ':Attribute deve ter :size itens.',
+    ],
+    'string' => ':Attribute deve ser um texto.',
+    'unique' => ':Attribute já está em uso.',
+    'url' => ':Attribute deve ser um endereço válido.',
+    'uuid' => 'Identificador inválido para :attribute.',
+
+    // Mensagens específicas de um campo + regra.
+    'custom' => [
+        'data' => ['after_or_equal' => 'Escolha uma data a partir de hoje.', 'before_or_equal' => 'Só é possível agendar até :date.'],
+        'dataNasc' => ['before_or_equal' => 'A data de nascimento não pode ser futura.', 'after' => 'A data de nascimento é inválida.'],
+        'ate' => ['after_or_equal' => 'A data final deve ser igual ou posterior à data inicial.'],
+    ],
+
+    // Nomes amigáveis dos campos (aparecem no lugar de ":attribute").
+    'attributes' => [
+        'nome' => 'o nome',
+        'cpf' => 'o CPF',
+        'telefone' => 'o telefone',
+        'dataNasc' => 'a data de nascimento',
+        'infAdicionais' => 'as informações adicionais',
+        'endereco' => 'o endereço',
+        'endereco.rua' => 'a rua',
+        'endereco.numero' => 'o número',
+        'endereco.bairro' => 'o bairro',
+        'endereco.cidade' => 'a cidade',
+        'endereco.uf' => 'o estado (UF)',
+        'endereco.cep' => 'o CEP',
+        'tipo' => 'o tipo de atendimento',
+        'data' => 'a data',
+        'hora' => 'o horário',
+        'mes' => 'o mês',
+        'paciente' => 'o paciente',
+        'status' => 'o status',
+        'valor' => 'o valor',
+        'metodoPagamento' => 'a forma de pagamento',
+        'observacoes' => 'as observações',
+        'consentimento' => 'a Política de Privacidade',
+        'login' => 'o usuário',
+        'senha' => 'a senha',
+        'email' => 'o e-mail',
+        'perfil' => 'o perfil',
+        'ativo' => 'ativo',
+        'duracao' => 'a duração',
+        'descricao' => 'a descrição',
+        'busca' => 'a busca',
+        'por_pagina' => 'a quantidade por página',
+        'ordem' => 'a ordem',
+        'de' => 'a data inicial',
+        'ate' => 'a data final',
+    ],
+];

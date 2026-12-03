@@ -9,6 +9,7 @@ use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\PublicoController;
 use App\Http\Controllers\TipoAtendimentoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Middleware\UsuarioAtivo;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,7 +33,7 @@ Route::prefix('publico')->middleware('throttle:publico')->group(function () {
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 // ---- Painel da clínica (precisa de login) ----
-Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+Route::middleware(['auth:sanctum', UsuarioAtivo::class, 'throttle:api'])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('me', [AuthController::class, 'me']);
     Route::get('dashboard', DashboardController::class);

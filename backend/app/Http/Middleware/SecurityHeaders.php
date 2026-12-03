@@ -50,6 +50,7 @@ class SecurityHeaders
             $response->headers->set($nome, $valor);
         }
         $response->headers->remove('X-Powered-By'); // não anuncia a versão do PHP
+        header_remove('X-Powered-By');               // (o próprio PHP também acrescenta esse cabeçalho)
 
         return $response;
     }

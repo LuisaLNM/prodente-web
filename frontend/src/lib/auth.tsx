@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
 import { api, csrf } from './api';
 import type { UsuarioLogado } from './types';
 
@@ -19,6 +20,9 @@ const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const qc = useQueryClient();
+    // Só pergunta "quem está logado?" dentro do painel: o site público não precisa
+    // (e assim não aparece um 401 no console de quem só quer agendar).
+    const noPainel = useLocation().pathname.startsWith('/painel');
     const me = useQuery({
         queryKey: ['me'],
         queryFn: async () => {
@@ -31,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         staleTime: 60_000,
         retry: false,
+        enabled: noPainel,
     });
 
     const entrar = async (login: string, senha: string, turnstile?: string) => {
@@ -46,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
     };
 
-    return <Ctx.Provider value={{ usuario: me.data ?? null, carregando: me.isLoading, entrar, sair }}>{children}</Ctx.Provider>;
+    return <Ctx.Provider value={{ usuario: me.data ?? null, carregando: noPainel && me.isPending, entrar, sair }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

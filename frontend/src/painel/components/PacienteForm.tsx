@@ -75,8 +75,9 @@ export function PacienteForm({ paciente, onSalvo, onCancelar }: { paciente?: Pac
                 rua: paciente?.endereco?.rua ?? '',
                 numero: paciente?.endereco?.numero ?? '',
                 bairro: paciente?.endereco?.bairro ?? '',
-                cidade: paciente?.endereco?.cidade ?? '',
-                uf: paciente?.endereco?.uf ?? 'SP',
+                // Paciente novo: começa com a cidade da clínica (Januária – MG), como no site.
+                cidade: paciente?.endereco?.cidade ?? (paciente ? '' : 'Januária'),
+                uf: paciente?.endereco?.uf ?? 'MG',
             },
         },
     });
@@ -143,7 +144,7 @@ export function PacienteForm({ paciente, onSalvo, onCancelar }: { paciente?: Pac
                     {(a) => <Input {...a} {...register('nome')} autoComplete="off" data-autofocus={!criando || undefined} />}
                 </Field>
                 <Field label="Telefone / WhatsApp" erro={errors.telefone?.message} opcional>
-                    {(a) => <Input {...a} {...comMascara(register('telefone'), mascaraTelefone)} inputMode="tel" placeholder="(11) 9 0000-0000" autoComplete="off" />}
+                    {(a) => <Input {...a} {...comMascara(register('telefone'), mascaraTelefone)} inputMode="tel" placeholder="(38) 9 0000-0000" autoComplete="off" />}
                 </Field>
                 <Field label="CEP" erro={errors.endereco?.cep?.message} opcional>
                     {(a) => <Input {...a} {...comMascara(register('endereco.cep'), mascaraCep)} inputMode="numeric" placeholder="00000-000" autoComplete="off" />}

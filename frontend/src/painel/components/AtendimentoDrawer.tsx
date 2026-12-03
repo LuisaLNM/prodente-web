@@ -102,13 +102,17 @@ function Conteudo({ a, onClose }: { a: Atendimento; onClose: () => void }) {
         onError: (e) => setErroExcluir(msgErro(e)),
     });
 
+    // "Concluído" e "Faltou" só depois que chegou a hora do atendimento (o servidor também confere).
+    const aindaNaoAconteceu = new Date(a.dataHora) > new Date();
+    const bloqueado = (s: Status) => aindaNaoAconteceu && (s === 'Concluido' || s === 'Faltou') && s !== a.status;
+
     const mudarStatus = (s: Status) => {
-        if (s === a.status) return;
+        if (s === a.status || bloqueado(s)) return;
         atualizar.mutate(
             { status: s },
             {
                 onSuccess: () => toast(`Status alterado para ${STATUS_ROTULO[s]}`),
-                onError: (e) => toast(errosDeValidacao(e).hora?.[0] ?? msgErro(e), 'erro'),
+                onError: (e) => toast(errosDeValidacao(e).hora?.[0] ?? errosDeValidacao(e).status?.[0] ?? msgErro(e), 'erro'),
             },
         );
     };
@@ -245,10 +249,12 @@ function Conteudo({ a, onClose }: { a: Atendimento; onClose: () => void }) {
                                 key={s}
                                 type="button"
                                 aria-pressed={on}
-                                disabled={atualizar.isPending}
+                                disabled={atualizar.isPending || bloqueado(s)}
+                                title={bloqueado(s) ? 'Disponível depois do horário do atendimento' : undefined}
                                 onClick={() => mudarStatus(s)}
                                 className={clsx(
                                     'flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-[13.5px] font-medium transition disabled:cursor-wait',
+                                    bloqueado(s) && 'disabled:cursor-not-allowed disabled:opacity-45',
                                     on
                                         ? s === 'Agendado'
                                             ? 'bg-info-soft text-info ring-2 ring-info ring-inset'
@@ -263,6 +269,9 @@ function Conteudo({ a, onClose }: { a: Atendimento; onClose: () => void }) {
                         );
                     })}
                 </div>
+                {aindaNaoAconteceu && a.status === 'Agendado' && (
+                    <p className="text-[12.5px] text-ink-2">“Concluído” e “Faltou” ficam disponíveis a partir do horário do atendimento.</p>
+                )}
             </section>
 
             {/* Pagamento */}
