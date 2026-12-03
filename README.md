@@ -1,58 +1,67 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Prodente · Sistema web da clínica odontológica
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Site de agendamento online + painel da clínica do Dr. Richard Normanha Medina (Januária – MG).
+Trabalho de Sistemas de Informação (4º período).
 
-## About Laravel
+| Requisito da atividade | Onde está |
+|---|---|
+| 1) Banco de dados estruturado | MySQL · tabelas da disciplina de Banco de Dados + triggers + view → `database/migrations`, DER em `docs/banco/der-prodente.drawio` |
+| 2) Interface AJAX/JSON + framework de interface | React 19 + Tailwind CSS v4; todas as telas conversam com a API por AJAX (axios) em JSON → `resources/js` |
+| 3) Framework PHP orientado a objetos | Laravel 13 (Models, Controllers, FormRequests, Resources, Services) → `app/` |
+| 4) Login/Logout | `app/Http/Controllers/AuthController.php` + `resources/js/painel/LoginPage.tsx` |
+| 4) CRUD | Pacientes, Atendimentos, Tipos de atendimento, Usuários → `app/Http/Controllers/*Controller.php` + telas do painel |
+| 4) Integração externa | Google Calendar (OAuth 2.0 + API REST) → `app/Services/GoogleCalendar.php` |
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Rodar no seu computador
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Pré-requisitos (já instalados nesta máquina): PHP 8.4 (Herd), Composer, Node, MySQL/MariaDB (XAMPP).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. Ligue o MySQL do XAMPP (painel do XAMPP → **Start** em MySQL) ou rode:
+   ```powershell
+   C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+   ```
+2. Na pasta do projeto, abra **dois** terminais.
+   Terminal 1, o servidor PHP:
+   ```powershell
+   php artisan serve
+   ```
+   Terminal 2, o Vite (compila o React e recarrega a tela a cada alteração):
+   ```powershell
+   npm run dev
+   ```
+3. Abra http://localhost:8000 (site) e http://localhost:8000/painel (painel).
+   Usuários de exemplo: `richard` (Admin) e `recepcao` (Recepção), senha `Prodente@2026` — **troque em produção**.
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+Recriar o banco do zero com os dados de exemplo:
+```powershell
+php artisan migrate:fresh --database=migrator --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Rodar os testes automáticos (21 testes de segurança e de regras da agenda):
+```powershell
+php artisan test
+```
 
-## Contributing
+## Ver o banco de dados
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+MySQL Workbench → **+** (nova conexão) → Hostname `127.0.0.1`, Port `3306`, Username `root` (sem senha no XAMPP)
+→ **Test Connection** → OK → abra a conexão → no painel à esquerda, banco **prodente_web**.
+Clique com o botão direito numa tabela → **Select Rows** para ver os dados.
+Repare que `paciente.InfAdicionais` aparece como texto cifrado (`eyJpdiI6…`): é a criptografia funcionando.
 
-## Code of Conduct
+Pelo terminal:
+```powershell
+php artisan db:show
+```
+```powershell
+php artisan db:table paciente
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Documentação
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- [Plano de implementação](../PLANO-DE-IMPLEMENTACAO.md)
+- [API JSON (todas as rotas)](docs/API.md)
+- [Como o código funciona](docs/01-como-funciona.md)
+- [Segurança e LGPD](docs/02-seguranca.md)
+- [Git, GitHub, CI/CD e deploy](docs/03-git-e-deploy.md)
+- [Roteiro da apresentação](docs/04-apresentacao.md)
