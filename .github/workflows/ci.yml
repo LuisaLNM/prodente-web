@@ -74,7 +74,9 @@ jobs:
         run: npm run build
       - name: Nenhum segredo dentro do JavaScript publicado
         run: |
-          if grep -rEn "TURNSTILE_SECRET|GOOGLE_CLIENT_SECRET|DB_PASSWORD|APP_KEY|BEGIN (RSA )?PRIVATE KEY" public/build; then
+          # Procura VALORES de segredo (não os nomes das variáveis, que aparecem em textos de ajuda):
+          # APP_KEY do Laravel, client secret do Google, senha da Aiven, chave privada e secret de teste do Turnstile.
+          if grep -rEn "base64:[A-Za-z0-9+/]{40,}={0,2}|GOCSPX-|AVNS_|BEGIN (RSA |EC )?PRIVATE KEY|1x0000000000000000000000000000000AA" public/build; then
             echo "Segredo encontrado no bundle!"; exit 1; fi
 
   segredos:
