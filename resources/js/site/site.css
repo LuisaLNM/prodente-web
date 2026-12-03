@@ -1,0 +1,40 @@
+/*
+ * CSS extra do site público (o resto é Tailwind, em resources/css/app.css).
+ * Aqui ficam só animações em CSS puro e alguns padrões que o Tailwind não tem.
+ * Todas animam apenas transform/opacity (mais leves: não forçam o navegador a recalcular o layout).
+ */
+
+/* Lenis (rolagem suave): CSS recomendado pela biblioteca. */
+html.lenis,
+html.lenis body { height: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* Flutuação suave do ladrilho e dos "chips" do herói. */
+@keyframes pd-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+/* (usa a propriedade "translate", separada de "transform", para não brigar com a inclinação 3D do Motion) */
+.pd-float { animation: pd-float 9s ease-in-out infinite; }
+.pd-float-slow { animation: pd-float 12s ease-in-out infinite reverse; }
+
+/* Barra de progresso do ponto ativo do carrossel: quando termina, o slide avança. */
+@keyframes pd-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pd-fill { transform-origin: left; animation: pd-fill var(--pd-dur, 6s) linear forwards; }
+.pd-paused .pd-fill { animation-play-state: paused; }
+
+/* Faixa infinita (marquee): o conteúdo é duplicado e anda -50%, então o fim encaixa no começo. */
+@keyframes pd-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.pd-marquee { animation: pd-marquee 38s linear infinite; }
+.pd-marquee-wrap:hover .pd-marquee { animation-play-state: paused; }
+.pd-marquee-mask { mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+
+/* Hachurado dos horários ocupados na linha do tempo do dia. */
+.pd-hatch {
+    background:
+        repeating-linear-gradient(135deg, color-mix(in srgb, var(--c-ink) 7%, transparent) 0 6px, transparent 6px 11px),
+        var(--c-surface-2);
+}
+
+/* Quem pediu menos movimento: nada de flutuar, nem faixa andando. */
+@media (prefers-reduced-motion: reduce) {
+    .pd-float, .pd-float-slow, .pd-marquee { animation: none !important; }
+}
