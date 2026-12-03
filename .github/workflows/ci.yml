@@ -1,0 +1,131 @@
+# CI/CD do Prodente (GitHub Actions)
+#
+# CI  (a cada push e Pull Request): testa o PHP, o React e procura falhas de segurança.
+# CD  (só quando algo entra na branch main e o CI passou): aplica as migrations no
+#      MySQL da nuvem e publica na Vercel.
+#
+# Segredos usados no CD (GitHub > Settings > Secrets and variables > Actions):
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#   PROD_APP_KEY, PROD_DB_HOST, PROD_DB_PORT, PROD_DB_DATABASE,
+#   PROD_DB_MIGRATOR_USERNAME, PROD_DB_MIGRATOR_PASSWORD, PROD_DB_CA_CERT
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: PHP · estilo, testes e dependências
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: prodente_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_MIGRATOR_USERNAME: root
+      DB_MIGRATOR_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, intl, sodium
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Estilo do código (Laravel Pint)
+        run: vendor/bin/pint --test
+      - name: Dependências PHP com vulnerabilidade conhecida
+        run: composer audit
+      - name: Testes automáticos (inclui testes de segurança)
+        run: php artisan test
+
+  frontend:
+    name: React · tipos, dependências e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Checagem de tipos (TypeScript)
+        run: npx tsc --noEmit -p .
+      - name: Dependências npm com vulnerabilidade alta
+        run: npm audit --audit-level=high
+      - name: Build de produção
+        run: npm run build
+      - name: Nenhum segredo dentro do JavaScript publicado
+        run: |
+          if grep -rEn "TURNSTILE_SECRET|GOOGLE_CLIENT_SECRET|DB_PASSWORD|APP_KEY|BEGIN (RSA )?PRIVATE KEY" public/build; then
+            echo "Segredo encontrado no bundle!"; exit 1; fi
+
+  segredos:
+    name: Varredura de segredos no histórico (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    name: Publicar na Vercel (produção)
+    needs: [backend, frontend, segredos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifica se o deploy está configurado
+        id: cfg
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: echo "ok=$([ -n "$VERCEL_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: shivammathur/setup-php@v2
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql
+      - name: Migrations no MySQL de produção (via TLS)
+        if: steps.cfg.outputs.ok == 'true'
+        env:
+          APP_ENV: production
+          APP_KEY: ${{ secrets.PROD_APP_KEY }}
+          DB_CONNECTION: mysql
+          DB_HOST: ${{ secrets.PROD_DB_HOST }}
+          DB_PORT: ${{ secrets.PROD_DB_PORT }}
+          DB_DATABASE: ${{ secrets.PROD_DB_DATABASE }}
+          DB_MIGRATOR_USERNAME: ${{ secrets.PROD_DB_MIGRATOR_USERNAME }}
+          DB_MIGRATOR_PASSWORD: ${{ secrets.PROD_DB_MIGRATOR_PASSWORD }}
+          MYSQL_ATTR_SSL_CA: ${{ runner.temp }}/ca.pem
+        run: |
+          printf '%s' "${{ secrets.PROD_DB_CA_CERT }}" > "$MYSQL_ATTR_SSL_CA"
+          composer install --no-dev --no-interaction --prefer-dist --no-progress
+          php artisan migrate --database=migrator --force
+      - name: Deploy
+        if: steps.cfg.outputs.ok == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@latest deploy --prod --token="$VERCEL_TOKEN"
