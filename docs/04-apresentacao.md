@@ -91,7 +91,7 @@ Tempo sugerido: 10 a 12 minutos. Cada bloco diz **o que mostrar**, **o que falar
   ```powershell
   php artisan test
   ```
-  21 testes verdes: SQL Injection, XSS, IDOR, força bruta, mass assignment, senha com hash…
+  24 testes verdes: SQL Injection, XSS, IDOR, força bruta, mass assignment, senha com hash…
 - **Demonstrar ao vivo:**
   - errar a senha 6 vezes → bloqueio;
   - digitar `' OR 1=1 --` na busca de pacientes → nada vaza;
