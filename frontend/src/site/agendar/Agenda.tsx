@@ -125,7 +125,7 @@ export function Agenda({ tipo, data, hora, onEscolher, aviso }: Props) {
                                                     escolhido ? 'bg-on-btn' : lotado ? 'shadow-[inset_0_0_0_1.5px_var(--c-muted)]' : poucos ? 'bg-warn' : 'bg-brand',
                                                 )}
                                             />
-                                            <span className="max-[380px]:hidden">{livres}<span className="hidden @[560px]:inline"> livres</span></span>
+                                            <span className="max-[380px]:hidden">{livres}<span className="hidden @[560px]:inline"> {livres === 1 ? 'livre' : 'livres'}</span></span>
                                         </span>
                                         <span className={clsx('absolute inset-x-[22%] bottom-1.5 hidden h-[3px] overflow-hidden rounded-full sm:block', escolhido ? 'bg-white/25' : 'bg-surface-2')}>
                                             <b

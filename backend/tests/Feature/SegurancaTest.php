@@ -192,6 +192,34 @@ class SegurancaTest extends TestCase
         $this->assertSame('38999990000', $p->fresh()->Telefone);
     }
 
+    public function test_tipo_em_uso_nao_pode_ser_excluido(): void
+    {
+        $this->actingAs($this->admin());
+        $tipo = Atendimento::first()->CodTipo; // um tipo que já tem atendimentos
+
+        $this->deleteJson("/api/tipos/{$tipo}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Este tipo já foi usado em atendimentos. Desative-o em vez de excluir.');
+        $this->assertDatabaseHas('tipo_atendimento', ['Codigo' => $tipo]);
+
+        // Mesmo que alguém pule o PHP, a chave estrangeira do banco também impede.
+        $this->expectException(QueryException::class);
+        DB::table('tipo_atendimento')->where('Codigo', $tipo)->delete();
+    }
+
+    public function test_tipo_sem_uso_pode_ser_excluido_so_por_admin(): void
+    {
+        $this->actingAs($this->admin());
+        $id = $this->postJson('/api/tipos', ['nome' => 'Tipo de teste', 'duracao' => 30])->assertCreated()->json('data.codigo');
+
+        $this->actingAs($this->recepcao());
+        $this->deleteJson("/api/tipos/{$id}")->assertForbidden();
+
+        $this->actingAs($this->admin());
+        $this->deleteJson("/api/tipos/{$id}")->assertNoContent();
+        $this->assertDatabaseMissing('tipo_atendimento', ['Codigo' => $id]);
+    }
+
     // ---------- Criptografia ----------
 
     public function test_informacoes_de_saude_ficam_criptografadas_no_banco(): void
