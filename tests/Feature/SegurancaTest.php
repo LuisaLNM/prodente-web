@@ -180,6 +180,18 @@ class SegurancaTest extends TestCase
         $this->assertNull($u->Perfil); // Perfil fora do $fillable: ignorado
     }
 
+    public function test_editar_paciente_sem_cpf_mantem_o_cpf(): void
+    {
+        $this->actingAs($this->admin());
+        $p = Paciente::first();
+        $this->putJson("/api/pacientes/{$p->Uuid}", [
+            'nome' => $p->Nome, 'telefone' => '(38) 99999-0000',
+            'endereco' => ['bairro' => 'Centro', 'cidade' => 'Januária', 'uf' => 'MG'],
+        ])->assertOk();
+        $this->assertSame($p->CPF, $p->fresh()->CPF);
+        $this->assertSame('38999990000', $p->fresh()->Telefone);
+    }
+
     // ---------- Criptografia ----------
 
     public function test_informacoes_de_saude_ficam_criptografadas_no_banco(): void

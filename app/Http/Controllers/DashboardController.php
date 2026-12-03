@@ -51,10 +51,12 @@ class DashboardController extends Controller
             $dados['receitaPorMes'] = DB::table('atendimento')->whereNotNull('Valor')
                 ->where('DataHora', '>=', $inicioMes->copy()->subMonths(5))
                 ->groupBy('mes')->orderBy('mes')
-                ->get([DB::raw("DATE_FORMAT(DataHora, '%Y-%m') as mes"), DB::raw('SUM(Valor) as total'), DB::raw('COUNT(*) as qtd')]);
+                ->get([DB::raw("DATE_FORMAT(DataHora, '%Y-%m') as mes"), DB::raw('SUM(Valor) as total'), DB::raw('COUNT(*) as qtd')])
+                ->map(fn ($l) => ['mes' => $l->mes, 'total' => (float) $l->total, 'qtd' => (int) $l->qtd]);
             $dados['porMetodo'] = DB::table('atendimento')->whereNotNull('Valor')->where('DataHora', '>=', $hoje->copy()->subDays(90))
                 ->groupBy('MetodoPagamento')->orderByDesc('total')
-                ->get([DB::raw('MetodoPagamento as metodo'), DB::raw('SUM(Valor) as total')]);
+                ->get([DB::raw('MetodoPagamento as metodo'), DB::raw('SUM(Valor) as total')])
+                ->map(fn ($l) => ['metodo' => $l->metodo, 'total' => (float) $l->total]); // número, não texto
         }
 
         return response()->json($dados);

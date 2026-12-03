@@ -31,8 +31,8 @@ class SecurityHeaders
         $response = $next($request);
 
         $dev = app()->environment('local');
-        $vite = $dev ? ' http://localhost:5173 http://127.0.0.1:5173 http://[::1]:5173' : '';
-        $viteWs = $dev ? ' ws://localhost:5173 ws://127.0.0.1:5173 ws://[::1]:5173' : '';
+        $vite = $dev ? ' http://localhost:5173 http://127.0.0.1:5173' : '';
+        $viteWs = $dev ? ' ws://localhost:5173 ws://127.0.0.1:5173' : '';
 
         $csp = implode('; ', [
             "default-src 'self'",
@@ -43,6 +43,7 @@ class SecurityHeaders
             "media-src 'self'",
             "connect-src 'self'{$vite}{$viteWs}",
             'frame-src https://challenges.cloudflare.com',
+            "worker-src 'self' blob:", // o Turnstile usa um worker interno
             "frame-ancestors 'none'",
             "form-action 'self' https://accounts.google.com",
             "base-uri 'self'",
