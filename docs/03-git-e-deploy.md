@@ -70,9 +70,20 @@ gh pr merge --squash --delete-branch
    ```powershell
    gh repo create prodente-web --private --source . --push
    ```
-3. Proteger a `main` (ninguém faz push direto; exige PR com CI verde): no GitHub → **Settings → Branches → Add branch ruleset**
-   → Target: `main` → marque **Require a pull request before merging** e **Require status checks to pass**
-   (adicione `PHP · estilo, testes e dependências`, `React · tipos, dependências e build`, `Varredura de segredos`).
+3. Proteger a `main` (ninguém faz push direto; só entra por PR com o CI verde). Faça **depois** que o CI rodar
+   pelo menos uma vez, senão os nomes dos checks não aparecem para escolher.
+   - ⚠️ No plano gratuito, a proteção só **vale de verdade** em repositório **público**. Em repositório privado o
+     GitHub deixa criar, mas avisa que não vai aplicar. Como estudante você ganha o **GitHub Pro de graça** pelo
+     GitHub Education (education.github.com → *Get benefits* → *Student*), e aí funciona no privado também.
+   - No repositório: **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.
+   - *Ruleset name*: `Proteger main` · *Enforcement status*: **Active**.
+   - *Target branches* → **Add target → Include default branch** (é a `main`).
+   - *Rules*: deixe marcados **Restrict deletions** e **Block force pushes**; marque **Require a pull request before merging**
+     com *Required approvals* = **0** (trabalhando sozinha você não consegue aprovar o próprio PR);
+     marque **Require status checks to pass** → **Add checks** → adicione os três:
+     `PHP · estilo, testes e dependências`, `React · tipos, dependências e build` e
+     `Varredura de segredos no histórico (gitleaks)`.
+   - **Create**. Daí em diante, toda mudança segue o fluxo da seção 3 (branch → PR → CI verde → merge).
 4. Ligar alertas de segurança: **Settings → Code security** → ative *Dependabot alerts*, *Dependabot security updates* e *Secret scanning*.
 
 ## 5. Banco na nuvem (Aiven, plano gratuito)
