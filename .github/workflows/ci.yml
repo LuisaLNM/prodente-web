@@ -94,9 +94,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      # Roda o gitleaks direto (a action oficial quebra no primeiro push de um repositório,
+      # porque tenta ler o commit anterior ao primeiro). Versão fixa e conferida pelo checksum.
+      - name: Instala o gitleaks
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSAO: 8.24.3
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}"
+          curl -sSfLO "${base}/gitleaks_${VERSAO}_linux_x64.tar.gz"
+          curl -sSfLO "${base}/gitleaks_${VERSAO}_checksums.txt"
+          grep "gitleaks_${VERSAO}_linux_x64.tar.gz" "gitleaks_${VERSAO}_checksums.txt" | sha256sum -c -
+          tar xzf "gitleaks_${VERSAO}_linux_x64.tar.gz" gitleaks
+      - name: Procura segredos em TODO o histórico do Git
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
 
   deploy:
     name: Publicar na Vercel (produção)
