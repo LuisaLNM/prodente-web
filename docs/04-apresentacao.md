@@ -5,29 +5,35 @@ Tempo sugerido: 10 a 12 minutos. Cada bloco diz **o que mostrar**, **o que falar
 ## Antes de começar (checklist, 15 min antes)
 
 1. Ligar o MySQL do XAMPP (painel do XAMPP → **Start** em MySQL).
-2. Na pasta `C:\Prodent\prodente-web`, recriar o banco com a agenda em volta do dia de hoje:
+2. Terminal 1, na pasta do **backend**:
+   ```powershell
+   cd C:\Prodent\prodente-web\backend
+   ```
+   Recriar o banco com a agenda em volta do dia de hoje:
    ```powershell
    php artisan migrate:fresh --database=migrator --seed
    ```
-3. Terminal 1:
    ```powershell
    php artisan serve
    ```
-4. Terminal 2:
+3. Terminal 2, na pasta do **frontend**:
+   ```powershell
+   cd C:\Prodent\prodente-web\frontend
+   ```
    ```powershell
    npm run dev
    ```
-5. Abrir no navegador, cada um numa aba:
-   - http://localhost:8000 (site)
-   - http://localhost:8000/painel (painel, ainda deslogado)
+4. Abrir no navegador, cada um numa aba:
+   - http://localhost:5173 (site)
+   - http://localhost:5173/painel (painel, ainda deslogado)
    - MySQL Workbench conectado em `127.0.0.1` / `root`, banco `prodente_web`
    - `docs/banco/der-prodente.png`
    - o repositório no GitHub (aba **Actions**), se já estiver publicado
-6. Rodar os testes uma vez para garantir que está tudo verde:
+5. Rodar os testes uma vez (no terminal do backend, com o servidor parado ou num terceiro terminal em `backend`):
    ```powershell
    php artisan test
    ```
-7. Plano B, sem internet: tudo acima funciona offline (fontes e imagens são servidas pelo próprio site). Só o Google Agenda e o deploy precisam de internet.
+6. Plano B, sem internet: tudo acima funciona offline (fontes e imagens são servidas pelo próprio site). Só o Google Agenda e o deploy precisam de internet.
 
 ## 1. O problema e a solução (1 min)
 
@@ -68,7 +74,7 @@ Tempo sugerido: 10 a 12 minutos. Cada bloco diz **o que mostrar**, **o que falar
    - **Delete:** excluir um paciente sem histórico. Mostrar também que um paciente **com** histórico não pode ser excluído (mensagem de proteção).
 5. **Atendimentos:** remarcar um horário. Tentar marcar no horário do almoço → o sistema recusa.
 6. **Sair (logout)** → tentar abrir `/painel/pacientes` → volta para o login.
-7. **Falar sobre o OO no Laravel:** abrir `app/Http/Controllers/PacienteController.php` e mostrar o fluxo
+7. **Falar sobre o OO no Laravel:** abrir `backend/app/Http/Controllers/PacienteController.php` e mostrar o fluxo
    *Request valida → Model grava → Resource formata o JSON* (ver `docs/01-como-funciona.md`).
 
 ## 5. Integração externa: Google Agenda (1 min) · requisito 4
@@ -76,7 +82,7 @@ Tempo sugerido: 10 a 12 minutos. Cada bloco diz **o que mostrar**, **o que falar
 - Painel → **Integrações → Conectar Google Agenda** → autorizar com a conta Google.
 - Criar um atendimento e mostrar o evento no celular / no Google Agenda.
 - **Falar:** "Por privacidade, o evento leva só o primeiro nome do paciente e o tipo do atendimento."
-- **Se não houver internet ou credenciais:** mostrar `app/Services/GoogleCalendar.php` e explicar o OAuth 2.0
+- **Se não houver internet ou credenciais:** mostrar `backend/app/Services/GoogleCalendar.php` e explicar o OAuth 2.0
   (o dentista autoriza → o Google devolve um código → o servidor troca por um token guardado **cifrado**).
 
 ## 6. Segurança (2 min)
@@ -106,7 +112,7 @@ Tempo sugerido: 10 a 12 minutos. Cada bloco diz **o que mostrar**, **o que falar
 
 | Pergunta | Resposta curta |
 |---|---|
-| Por que Laravel e React separados? | O Laravel é só API JSON; o React cuida da tela. Isso cumpre o requisito de AJAX/JSON e deixa cada parte testável. |
+| Por que Laravel e React separados? | Ficam em pastas e projetos separados (`backend/` e `frontend/`): o Laravel é só API JSON e o React cuida da tela. Isso cumpre o requisito de AJAX/JSON, deixa cada parte testável e cada uma é publicada sozinha. |
 | E se dois pacientes pegarem o mesmo horário ao mesmo tempo? | Trava (`Cache::lock`) + transação + verificação de novo dentro da trava; a trigger no banco é a última barreira. |
 | Onde a senha fica? | Só o hash Argon2id. Nem nós sabemos a senha. |
 | O CPF aparece na URL? | Não. O paciente é identificado por um UUID aleatório; o CPF na URL dá 404 (há teste para isso). |
@@ -129,7 +135,7 @@ Gere um vídeo curto (5 a 8 s, sem pessoas reconhecíveis, sem texto na imagem) 
 Depois de gerar:
 
 1. Exporte em MP4 (H.264), 1920×1080, com menos de 4 MB.
-2. Salve como `public/video/hero.mp4` e uma imagem do primeiro quadro como `public/video/hero.jpg`.
+2. Salve como `frontend/public/video/hero.mp4` e uma imagem do primeiro quadro como `frontend/public/video/hero.jpg`.
 3. No hero, use:
    ```html
    <video autoplay muted loop playsinline poster="/video/hero.jpg"><source src="/video/hero.mp4" type="video/mp4"></video>

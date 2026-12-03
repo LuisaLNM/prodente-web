@@ -2,15 +2,24 @@
 
 ## 1. Visão geral
 
+O projeto é dividido em duas pastas independentes:
+
+- **`frontend/`**: o React (as telas). Roda no navegador.
+- **`backend/`**: o Laravel (a API). Roda no servidor e é o único que fala com o MySQL.
+
 ```
-Navegador                                   Servidor (Laravel)                         MySQL
-React (resources/js)  ── AJAX/JSON ──▶  routes/api.php ─▶ Middleware ─▶ Controller ─▶ Model ─▶ tabelas
-                      ◀── JSON ───────  API Resource ◀──────────────────────────────┘          triggers
+Navegador                                       Servidor (Laravel, pasta backend/)                     MySQL
+React (frontend/src) ── AJAX/JSON ──▶ routes/api.php ─▶ Middleware ─▶ Controller ─▶ Model ─▶ tabelas
+                     ◀── JSON ──────  API Resource ◀─────────────────────────────────┘          triggers
 ```
 
-- O navegador baixa **uma única página HTML** (`resources/views/app.blade.php`), que carrega o React.
-- O React decide qual tela mostrar pela URL (`resources/js/app.tsx`) e busca os dados chamando a API por **AJAX** (axios), recebendo **JSON**.
-- O Laravel recebe cada requisição em `routes/api.php`, passa pelos **middlewares** (login, limite de requisições, cabeçalhos de segurança), chega no **Controller**, que valida com um **FormRequest**, lê/grava pelos **Models** (Eloquent) e responde com um **API Resource** (o formato exato do JSON).
+- O navegador baixa **uma única página HTML** (`frontend/index.html`), que carrega o React (`frontend/src/app.tsx`).
+- O React decide qual tela mostrar pela URL (`frontend/src/Rotas.tsx`) e busca os dados chamando a API por **AJAX** (axios), recebendo **JSON**.
+- **Como os dois se encontram:** em desenvolvimento o site abre em `http://localhost:5173` (Vite). Tudo que começa com
+  `/api`, `/sanctum` ou `/google` o Vite repassa para o Laravel em `http://127.0.0.1:8000` (o *proxy* em `frontend/vite.config.ts`).
+  Na Vercel, o mesmo papel é feito pelos `rewrites` de `frontend/vercel.json`. Assim o navegador acha que site e API são
+  o mesmo endereço: o cookie de sessão e o token CSRF funcionam sem abrir CORS para outros sites.
+- O Laravel recebe cada requisição em `backend/routes/api.php`, passa pelos **middlewares** (login, limite de requisições, cabeçalhos de segurança), chega no **Controller**, que valida com um **FormRequest**, lê/grava pelos **Models** (Eloquent) e responde com um **API Resource** (o formato exato do JSON).
 - O MySQL guarda os dados e aplica as **triggers** da disciplina como última barreira.
 
 ## 2. Exemplo completo: o que acontece no login
@@ -30,7 +39,7 @@ React (resources/js)  ── AJAX/JSON ──▶  routes/api.php ─▶ Middlewa
 5. A resposta traz o usuário (via `UsuarioResource`, sem a senha) e o cookie de sessão `HttpOnly`.
 6. Daí em diante, toda chamada do painel leva o cookie automaticamente; o middleware `auth:sanctum` confere a sessão.
 
-## 3. Backend (pasta `app/`)
+## 3. Backend (pasta `backend/app/`)
 
 | Arquivo | Papel |
 |---|---|
@@ -50,9 +59,9 @@ React (resources/js)  ── AJAX/JSON ──▶  routes/api.php ─▶ Middlewa
 | `Http/Middleware/SecurityHeaders.php` | CSP com nonce, HSTS e demais cabeçalhos. |
 | `Rules/CpfValido.php` + `Support/Cpf.php` | Cálculo dos dígitos verificadores do CPF. |
 | `Providers/AppServiceProvider.php` | Regras globais: limite de requisições, perfil Admin (`Gate`), senha forte, HTTPS em produção. |
-| `bootstrap/app.php` | Liga as rotas, os middlewares e o tratamento de erros (mensagens dos triggers viram 422; erro inesperado vira mensagem genérica). |
+| `backend/bootstrap/app.php` | Liga as rotas, os middlewares e o tratamento de erros (mensagens dos triggers viram 422; erro inesperado vira mensagem genérica). |
 
-## 4. Banco (pasta `database/`)
+## 4. Banco (pasta `backend/database/`)
 
 | Arquivo | Papel |
 |---|---|
@@ -63,18 +72,23 @@ React (resources/js)  ── AJAX/JSON ──▶  routes/api.php ─▶ Middlewa
 
 Por que dois usuários de banco? O site roda com `prodente_app`, que **não consegue** apagar ou alterar tabelas. Se alguém um dia conseguisse injetar SQL, não teria como dar `DROP TABLE`. Só as migrations usam `prodente_migrator`.
 
-## 5. Frontend (pasta `resources/js/`)
+## 5. Frontend (pasta `frontend/`)
 
 | Pasta / arquivo | Papel |
 |---|---|
-| `app.tsx` | Ponto de entrada: cache das requisições (TanStack Query), login (AuthProvider) e as rotas de cada tela. |
-| `lib/api.ts` | O cliente AJAX (axios) configurado com cookie de sessão e token CSRF; transforma erros da API em mensagens amigáveis. |
-| `lib/auth.tsx` | Guarda quem está logado e oferece `entrar()` / `sair()`. |
-| `lib/types.ts` | Os formatos do JSON que a API devolve (TypeScript avisa se usarmos um campo errado). |
-| `lib/format.ts` | Máscaras de CPF/telefone/CEP, validação de CPF e formatação de datas e dinheiro. |
-| `lib/Turnstile.tsx` | O widget anti-robô da Cloudflare. |
-| `site/` | Site público, agendamento em 3 passos, páginas legais e banner de cookies. |
-| `painel/` | Login e painel da clínica (dashboard, agenda semanal, atendimentos, pacientes, tipos, usuários, integrações, auditoria). |
+| `index.html` | A única página HTML; carrega `src/app.tsx`. |
+| `vite.config.ts` | Configuração do Vite (React + Tailwind) e o *proxy* para o backend. |
+| `vercel.json` | Publicação na Vercel: repasse de `/api` para o backend, cabeçalhos de segurança (CSP, HSTS…) e `noindex` no painel. |
+| `.env` | Só valores **públicos** (`VITE_TURNSTILE_SITE_KEY`): tudo que começa com `VITE_` vai para o navegador. |
+| `src/app.tsx` | Ponto de entrada: só liga o React na `<div id="root">`. |
+| `src/Rotas.tsx` | Cache das requisições (TanStack Query), login (AuthProvider) e as rotas de cada tela. |
+| `src/lib/api.ts` | O cliente AJAX (axios) configurado com cookie de sessão e token CSRF; transforma erros da API em mensagens amigáveis. |
+| `src/lib/auth.tsx` | Guarda quem está logado e oferece `entrar()` / `sair()`. |
+| `src/lib/types.ts` | Os formatos do JSON que a API devolve (TypeScript avisa se usarmos um campo errado). |
+| `src/lib/format.ts` | Máscaras de CPF/telefone/CEP, validação de CPF e formatação de datas e dinheiro. |
+| `src/lib/Turnstile.tsx` | O widget anti-robô da Cloudflare. |
+| `src/site/` | Site público, agendamento em 3 passos, páginas legais e banner de cookies. |
+| `src/painel/` | Login e painel da clínica (dashboard, agenda semanal, atendimentos, pacientes, tipos, usuários, integrações, auditoria). |
 
 Como uma tela busca dados (exemplo do painel):
 ```tsx
@@ -95,4 +109,4 @@ const salvar = useMutation({
 
 Em vez de escrever CSS em arquivos separados, cada elemento recebe classes utilitárias:
 `<button class="h-11 rounded-full bg-btn px-5 text-on-btn">`. As cores da marca (verde Prodente, modo escuro)
-foram definidas uma vez em `resources/css/app.css` (bloco `@theme`) e viram classes como `bg-brand` e `text-ink-2`.
+foram definidas uma vez em `frontend/src/styles/app.css` (bloco `@theme`) e viram classes como `bg-brand` e `text-ink-2`.

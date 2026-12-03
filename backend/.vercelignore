@@ -1,0 +1,7 @@
+/vendor
+tests
+storage/logs/*
+storage/framework/sessions/*
+storage/framework/views/*
+.env
+phpunit.xml

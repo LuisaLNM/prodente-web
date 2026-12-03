@@ -92,7 +92,14 @@ gh pr merge --squash --delete-branch
    php -r "echo bin2hex(random_bytes(20));"
    ```
 
-## 6. Vercel
+## 6. Vercel (dois projetos: backend e frontend)
+
+Cada pasta vira um projeto na Vercel:
+
+- **prodente-api** (pasta `backend/`): o Laravel rodando como função PHP (`backend/vercel.json` + `backend/api/index.php`).
+- **prodente** (pasta `frontend/`): o React já compilado (arquivos estáticos). Os `rewrites` de `frontend/vercel.json`
+  repassam `/api`, `/sanctum` e `/google` para o **prodente-api**. Para o navegador tudo é um endereço só
+  (`https://prodente.vercel.app`), então o cookie de login funciona sem CORS.
 
 1. Instale a CLI e entre:
    ```powershell
@@ -101,30 +108,47 @@ gh pr merge --squash --delete-branch
    ```powershell
    vercel login
    ```
-2. Ligue a pasta a um projeto novo (responda: link to existing? **N**, nome `prodente`, diretório `./`):
+2. Crie o projeto do **backend** (responda: link to existing? **N**, nome `prodente-api`, diretório `./`):
+   ```powershell
+   cd C:\Prodent\prodente-web\backend
+   ```
    ```powershell
    vercel link
    ```
-   O arquivo `.vercel/project.json` mostra `orgId` e `projectId` (a pasta `.vercel` está no `.gitignore`).
-3. Variáveis de ambiente de produção (Vercel → Project → **Settings → Environment Variables**), nunca no código:
-   `APP_KEY` (gere com `php artisan key:generate --show`), `APP_URL=https://<seu-projeto>.vercel.app`,
+3. Variáveis de ambiente do **prodente-api** (Vercel → prodente-api → **Settings → Environment Variables**), nunca no código:
+   `APP_KEY` (gere com `php artisan key:generate --show`), `APP_URL=https://prodente-api.vercel.app`,
+   `FRONTEND_URL=https://prodente.vercel.app`,
    `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE=prodente`, `DB_USERNAME=prodente_app`, `DB_PASSWORD`,
    `MYSQL_ATTR_SSL_CA=/var/task/user/storage/ca.pem` *(ou cole o CA conforme o guia do vercel-php)*,
-   `SANCTUM_STATEFUL_DOMAINS=<seu-projeto>.vercel.app`, `SESSION_DOMAIN` vazio,
-   `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (chaves reais do painel da Cloudflare),
-   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://<seu-projeto>.vercel.app/google/callback`.
-   As demais (APP_ENV=production, APP_DEBUG=false, sessão segura…) já estão em `vercel.json`.
-4. Segredos do GitHub para o CD (**Settings → Secrets and variables → Actions → New repository secret**):
-   `VERCEL_TOKEN` (Vercel → Account Settings → Tokens), `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
-   `PROD_APP_KEY`, `PROD_DB_HOST`, `PROD_DB_PORT`, `PROD_DB_DATABASE`, `PROD_DB_MIGRATOR_USERNAME`,
-   `PROD_DB_MIGRATOR_PASSWORD`, `PROD_DB_CA_CERT` (conteúdo do arquivo CA).
-5. A partir daí, todo merge na `main` publica sozinho. Para publicar à mão:
+   `SANCTUM_STATEFUL_DOMAINS=prodente.vercel.app`, `SESSION_DOMAIN` vazio,
+   `TURNSTILE_SECRET_KEY` (chave real do painel da Cloudflare),
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://prodente.vercel.app/google/callback`.
+   As demais (APP_ENV=production, APP_DEBUG=false, sessão segura…) já estão em `backend/vercel.json`.
+4. Publique o backend e anote o endereço que a Vercel mostrar:
    ```powershell
    vercel deploy --prod
    ```
+5. Em `frontend/vercel.json`, troque `https://TROQUE-PELO-ENDERECO-DO-BACKEND.vercel.app` (3 vezes) pelo endereço do passo 4 e faça commit.
+6. Crie o projeto do **frontend** (nome `prodente`; a Vercel detecta o Vite sozinha):
+   ```powershell
+   cd C:\Prodent\prodente-web\frontend
+   ```
+   ```powershell
+   vercel link
+   ```
+   Variável de ambiente do **prodente**: `VITE_TURNSTILE_SITE_KEY` (a site key **pública** da Cloudflare).
+   ```powershell
+   vercel deploy --prod
+   ```
+7. Segredos do GitHub para o CD (**Settings → Secrets and variables → Actions → New repository secret**):
+   `VERCEL_TOKEN` (Vercel → Account Settings → Tokens), `VERCEL_ORG_ID`,
+   `VERCEL_PROJECT_ID_BACKEND` e `VERCEL_PROJECT_ID_FRONTEND` (cada um no arquivo `.vercel/project.json` da pasta correspondente),
+   `PROD_APP_KEY`, `PROD_DB_HOST`, `PROD_DB_PORT`, `PROD_DB_DATABASE`, `PROD_DB_MIGRATOR_USERNAME`,
+   `PROD_DB_MIGRATOR_PASSWORD`, `PROD_DB_CA_CERT` (conteúdo do arquivo CA).
+8. A partir daí, todo merge na `main` roda as migrations e publica os dois projetos sozinho.
 
 ⚠️ O plano gratuito da Vercel (Hobby) é para uso não comercial. Para a clínica usar de verdade, use o plano Pro.
-⚠️ O runtime PHP da Vercel (`vercel-php`) é mantido pela comunidade; confira a versão mais recente em github.com/vercel-community/php e ajuste `vercel.json` se necessário.
+⚠️ O runtime PHP da Vercel (`vercel-php`) é mantido pela comunidade; confira a versão mais recente em github.com/vercel-community/php e ajuste `backend/vercel.json` se necessário.
 
 ## 7. Google Calendar (credenciais)
 
@@ -133,8 +157,8 @@ gh pr merge --squash --delete-branch
 3. **OAuth consent screen** → External → nome "Prodente", e-mail de suporte → Scopes: `.../auth/calendar.events`, `email`, `openid`
    → Test users: adicione o Gmail do Dr. Richard.
 4. **Credentials → Create credentials → OAuth client ID → Web application**
-   → Authorized redirect URIs: `http://localhost:8000/google/callback` (e depois a URL da Vercel).
-5. Copie Client ID e Client Secret para o `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) e reinicie o `php artisan serve`.
+   → Authorized redirect URIs: `http://localhost:5173/google/callback` (e depois `https://prodente.vercel.app/google/callback`).
+5. Copie Client ID e Client Secret para o `backend/.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) e reinicie o `php artisan serve`.
 6. Painel → **Integrações → Conectar Google Agenda**.
 
 Em modo "Testing" o Google expira a autorização em 7 dias; para uso real, publique o app na tela de consentimento.

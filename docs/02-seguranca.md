@@ -1,16 +1,16 @@
 # Segurança e LGPD no Prodente
 
-Cada item aponta **onde está no código** e **qual teste automático prova** (`tests/Feature/SegurancaTest.php`, rode com `php artisan test`).
+Cada item aponta **onde está no código** e **qual teste automático prova** (`backend/tests/Feature/SegurancaTest.php`, rode com `php artisan test` dentro de `backend`).
 
 ## 1. Vulnerabilidades verificadas
 
 | Risco | O que foi feito | Onde | Teste |
 |---|---|---|---|
-| Secrets expostos no frontend | Só a *site key* pública do Turnstile chega ao navegador (via `<meta>`). Segredos ficam no `.env`/Vercel. O CI procura segredos no JavaScript publicado e no histórico do Git (gitleaks) | `resources/views/app.blade.php`, `.github/workflows/ci.yml` | CI: "Nenhum segredo dentro do JavaScript" |
+| Secrets expostos no frontend | O frontend é um projeto separado e só recebe valores públicos (`frontend/.env`, só `VITE_TURNSTILE_SITE_KEY`). Segredos ficam em `backend/.env` e nas variáveis da Vercel. O CI procura segredos no JavaScript publicado e no histórico do Git (gitleaks) | `frontend/.env.example`, `.github/workflows/ci.yml` | CI: "Nenhum segredo dentro do JavaScript" |
 | Entradas sem validação | Toda rota valida no servidor com FormRequest (CPF com dígito verificador, telefone, datas, listas fechadas, tamanhos máximos) | `app/Http/Requests/*`, `app/Rules/CpfValido.php` | `test_cpf_invalido_e_recusado` |
 | SQL Injection | Eloquent/Query Builder com *prepared statements*; ordenação só aceita `asc`/`desc`; `%` e `_` escapados no LIKE | `PacienteController@index`, `AtendimentoController@index` | `test_busca_com_sql_injection_nao_quebra_nem_vaza` |
 | Prompt Injection | Não se aplica: o sistema não usa IA/LLM. Se um dia usar, a entrada do usuário nunca deve virar instrução do modelo nem acessar dados sem as mesmas Policies da API | — | — |
-| XSS armazenado e refletido | Nome só aceita letras; React escapa todo texto; proibido `dangerouslySetInnerHTML`; CSP com *nonce* bloqueia scripts injetados; API responde só JSON | `PacienteRequest`, `SecurityHeaders.php` | `test_nome_com_script_e_recusado`, `test_cabecalhos_de_seguranca` |
+| XSS armazenado e refletido | Nome só aceita letras; React escapa todo texto; proibido `dangerouslySetInnerHTML`; CSP do site só aceita scripts do próprio domínio (sem scripts inline); a API responde só JSON com `default-src 'none'` | `PacienteRequest`, `frontend/vercel.json`, `SecurityHeaders.php` | `test_nome_com_script_e_recusado`, `test_cabecalhos_de_seguranca` |
 | IDOR / BOLA | Paciente é acessado pelo `Uuid` aleatório, nunca pelo CPF; ações de Admin passam por `Gate::authorize('admin')` / `can:admin`; Recepção não vê faturamento | `Paciente::getRouteKeyName`, `routes/api.php`, `AppServiceProvider` | `test_paciente_nao_e_acessivel_pelo_cpf_na_url`, `test_recepcao_nao_acessa_rotas_de_admin` |
 | SSRF | O servidor só chama URLs fixas no código (Google e Cloudflare), sem seguir redirecionamentos e com timeout | `GoogleCalendar.php`, `Turnstile.php` | — (revisão de código) |
 | Senhas em texto puro | Argon2id (cast `hashed`); rehash automático se o algoritmo mudar; `Senha` em `$hidden` e fora do Resource | `Usuario.php`, `AuthController` | `test_senhas_estao_com_hash_argon2id_no_banco`, `test_login_correto_funciona_e_nao_devolve_a_senha` |
@@ -22,7 +22,7 @@ Cada item aponta **onde está no código** e **qual teste automático prova** (`
 
 | Item | Como |
 |---|---|
-| Esconder API keys | `.env` no `.gitignore`; variáveis na Vercel e no GitHub Secrets |
+| Esconder API keys | `backend/.env` e `frontend/.env` no `.gitignore`; o frontend só tem chaves públicas; variáveis na Vercel e no GitHub Secrets |
 | Limpar secrets do git | gitleaks no CI. Se vazar: **troque a chave primeiro**, depois limpe o histórico com `git filter-repo` |
 | Public key do banco / RLS | No Supabase o navegador fala com o banco usando uma chave pública e o RLS filtra as linhas. Aqui o navegador **nunca** fala com o MySQL. Equivalentes: usuário `prodente_app` com privilégio mínimo (sem DROP/ALTER/GRANT), usuário `prodente_migrator` só para migrations, Policies/Gates no Laravel, TLS obrigatório com a Aiven |
 | Criptografia de dados sensíveis | `InfAdicionais`, `Observacoes`, token do Google e conteúdo da sessão: AES-256 com a `APP_KEY` |
@@ -37,7 +37,7 @@ Cada item aponta **onde está no código** e **qual teste automático prova** (`
 | Validação dos inputs | FormRequests (servidor) + Zod (navegador, só conforto) |
 | Restringir uploads | O sistema não recebe arquivos (superfície de ataque zero) |
 | Trim na resposta da API | API Resources escolhem cada campo |
-| Security headers | CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP; `X-Powered-By` removido |
+| Security headers | Site: `frontend/vercel.json`. API: `SecurityHeaders.php`. CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP; `X-Powered-By` removido |
 | Forçar HTTPS | Vercel + HSTS + `URL::forceScheme('https')` |
 | Scan de dependências | `composer audit`, `npm audit`, Dependabot, `.npmrc` com `ignore-scripts=true` (pacotes não executam scripts ao instalar) |
 

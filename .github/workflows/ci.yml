@@ -1,11 +1,12 @@
 # CI/CD do Prodente (GitHub Actions)
 #
+# O repositório tem duas partes: backend/ (Laravel, API JSON) e frontend/ (React).
 # CI  (a cada push e Pull Request): testa o PHP, o React e procura falhas de segurança.
 # CD  (só quando algo entra na branch main e o CI passou): aplica as migrations no
 #      MySQL da nuvem e publica na Vercel.
 #
 # Segredos usados no CD (GitHub > Settings > Secrets and variables > Actions):
-#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID_BACKEND, VERCEL_PROJECT_ID_FRONTEND
 #   PROD_APP_KEY, PROD_DB_HOST, PROD_DB_PORT, PROD_DB_DATABASE,
 #   PROD_DB_MIGRATOR_USERNAME, PROD_DB_MIGRATOR_PASSWORD, PROD_DB_CA_CERT
 name: CI/CD
@@ -36,6 +37,9 @@ jobs:
         ports: ['3306:3306']
         options: >-
           --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
     env:
       DB_HOST: 127.0.0.1
       DB_MIGRATOR_USERNAME: root
@@ -59,12 +63,16 @@ jobs:
   frontend:
     name: React · tipos, dependências e build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Checagem de tipos (TypeScript)
         run: npx tsc --noEmit -p .
@@ -76,7 +84,7 @@ jobs:
         run: |
           # Procura VALORES de segredo (não os nomes das variáveis, que aparecem em textos de ajuda):
           # APP_KEY do Laravel, client secret do Google, senha da Aiven, chave privada e secret de teste do Turnstile.
-          if grep -rEn "base64:[A-Za-z0-9+/]{40,}={0,2}|GOCSPX-|AVNS_|BEGIN (RSA |EC )?PRIVATE KEY|1x0000000000000000000000000000000AA" public/build; then
+          if grep -rEn "base64:[A-Za-z0-9+/]{40,}={0,2}|GOCSPX-|AVNS_|BEGIN (RSA |EC )?PRIVATE KEY|1x0000000000000000000000000000000AA" dist; then
             echo "Segredo encontrado no bundle!"; exit 1; fi
 
   segredos:
@@ -122,12 +130,22 @@ jobs:
           MYSQL_ATTR_SSL_CA: ${{ runner.temp }}/ca.pem
         run: |
           printf '%s' "${{ secrets.PROD_DB_CA_CERT }}" > "$MYSQL_ATTR_SSL_CA"
+          cd backend
           composer install --no-dev --no-interaction --prefer-dist --no-progress
           php artisan migrate --database=migrator --force
-      - name: Deploy
+      - name: Deploy do backend (API)
         if: steps.cfg.outputs.ok == 'true'
+        working-directory: backend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_BACKEND }}
+        run: npx --yes vercel@latest deploy --prod --token="$VERCEL_TOKEN"
+      - name: Deploy do frontend (site e painel)
+        if: steps.cfg.outputs.ok == 'true'
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_FRONTEND }}
         run: npx --yes vercel@latest deploy --prod --token="$VERCEL_TOKEN"

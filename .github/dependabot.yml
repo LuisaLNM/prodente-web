@@ -2,10 +2,10 @@
 version: 2
 updates:
   - package-ecosystem: composer
-    directory: /
+    directory: /backend
     schedule: { interval: weekly }
   - package-ecosystem: npm
-    directory: /
+    directory: /frontend
     schedule: { interval: weekly }
     groups:
       dev-deps: { dependency-type: development }
