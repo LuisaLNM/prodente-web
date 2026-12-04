@@ -5,9 +5,13 @@ namespace App\Services;
 use App\Models\Atendimento;
 use App\Models\IntegracaoGoogle;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -35,7 +39,9 @@ class GoogleCalendar
     private const API = 'https://www.googleapis.com/calendar/v3/calendars/';
 
     /** Só pedimos permissão para EVENTOS da agenda (princípio do menor privilégio). */
-    private const ESCOPOS = 'openid email https://www.googleapis.com/auth/calendar.events';
+    private const ESCOPO_AGENDA = 'https://www.googleapis.com/auth/calendar.events';
+
+    private const ESCOPOS = 'openid email '.self::ESCOPO_AGENDA;
 
     public function configurado(): bool
     {
@@ -56,7 +62,12 @@ class GoogleCalendar
         ]);
     }
 
-    /** Troca o "code" do callback por tokens. Retorna [refresh_token, email]. */
+    /**
+     * Troca o "code" do callback por tokens.
+     * Retorna ['refresh' => ..., 'acesso' => ..., 'email' => ..., 'agenda' => bool].
+     * "agenda" diz se a pessoa marcou a permissão da agenda na tela do Google
+     * (o Google deixa desmarcar cada permissão; sem ela, todo envio dá 403).
+     */
     public function trocarCodigo(string $code): array
     {
         $resp = $this->http()->asForm()->post(self::TOKEN, [
@@ -67,7 +78,11 @@ class GoogleCalendar
             'grant_type' => 'authorization_code',
         ]);
         if (! $resp->ok() || ! $resp->json('refresh_token')) {
-            throw new RuntimeException('Google não devolveu refresh_token.');
+            // Só o código e a descrição do erro do Google vão para o log (nunca tokens).
+            throw new RuntimeException(sprintf(
+                'Google não devolveu refresh_token (HTTP %d, erro: %s, %s; escopos: %s).',
+                $resp->status(), $resp->json('error') ?? '-', $resp->json('error_description') ?? '-', $resp->json('scope') ?? '-',
+            ));
         }
 
         // O id_token é um JWT; o e-mail fica no "payload" (2ª parte). Ele veio direto do
@@ -78,13 +93,119 @@ class GoogleCalendar
             $email = $payload['email'] ?? null;
         }
 
-        return [$resp->json('refresh_token'), $email];
+        return [
+            'refresh' => $resp->json('refresh_token'),
+            'acesso' => $resp->json('access_token'),
+            'email' => $email,
+            'agenda' => in_array(self::ESCOPO_AGENDA, explode(' ', (string) $resp->json('scope')), true),
+        ];
     }
 
     public function revogar(IntegracaoGoogle $i): void
     {
-        $this->http()->asForm()->post(self::REVOKE, ['token' => $i->RefreshToken]);
+        $this->revogarToken($i->RefreshToken);
         Cache::forget($this->chaveCache($i));
+    }
+
+    /** Desfaz a autorização no Google (assim, na próxima tentativa, ele pergunta tudo de novo). */
+    public function revogarToken(string $token): void
+    {
+        $this->http()->asForm()->post(self::REVOKE, ['token' => $token]);
+    }
+
+    /** Guarda o access token recém-recebido, no lugar de um antigo que ainda esteja no cache. */
+    public function guardarAcesso(IntegracaoGoogle $i, ?string $acesso): void
+    {
+        if ($acesso) {
+            Cache::put($this->chaveCache($i), Crypt::encryptString($acesso), now()->addMinutes(50));
+        } else {
+            Cache::forget($this->chaveCache($i));
+        }
+    }
+
+    /**
+     * Primeira sincronização, logo depois de conectar: manda os próximos atendimentos
+     * para a agenda recém-conectada. As requisições vão em paralelo (5 por vez):
+     * uma a uma, 60 atendimentos passariam do limite de 30 s de uma requisição PHP.
+     * Se o Google pedir para ir mais devagar (403 rateLimitExceeded ou 429), espera
+     * um pouco e tenta de novo, como a documentação dele recomenda.
+     * Retorna quantos foram enviados com sucesso.
+     */
+    public function enviarFuturos(IntegracaoGoogle $i, int $limite = 60): int
+    {
+        $atendimentos = Atendimento::with('tipo', 'paciente')
+            ->where('DataHora', '>=', now()->startOfDay())->where('Status', 'Agendado')
+            ->orderBy('DataHora')->limit($limite)->get();
+        if ($atendimentos->isEmpty()) {
+            return 0;
+        }
+
+        try {
+            $token = $this->accessToken($i);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0;
+        }
+
+        $url = self::API.rawurlencode($i->CalendarId).'/events';
+        $enviar = fn (Collection $lote, string $metodo) => Http::pool(fn (Pool $pool) => $lote->map(
+            fn (Atendimento $a) => $pool->as((string) $a->Codigo)->timeout(8)->acceptJson()->withToken($token)
+                ->{$metodo}($metodo === 'post' ? $url : $url.'/'.$this->idEvento($a), $this->evento($a, $this->idEvento($a))),
+        )->all());
+
+        $resposta = fn (array $resps, Atendimento $a) => ($r = $resps[(string) $a->Codigo] ?? null) instanceof Response ? $r : null;
+        $devagar = fn (?Response $r) => $r && ($r->status() === 429
+            || ($r->status() === 403 && in_array($r->json('error.errors.0.reason'), ['rateLimitExceeded', 'userRateLimitExceeded'], true)));
+
+        $enviados = 0;
+        $falha = null;
+        $inicio = microtime(true);
+        foreach ($atendimentos->chunk(5) as $lote) {
+            for ($tentativa = 0; $lote->isNotEmpty(); $tentativa++) {
+                $resps = $enviar($lote, 'post');
+                // 409 = o evento já existe (ou está na lixeira): atualiza com PUT
+                $repetidos = $lote->filter(fn (Atendimento $a) => $resposta($resps, $a)?->status() === 409);
+                if ($repetidos->isNotEmpty()) {
+                    $resps = array_replace($resps, $enviar($repetidos, 'put'));
+                }
+
+                $esperar = collect();
+                foreach ($lote as $a) {
+                    $r = $resposta($resps, $a);
+                    if ($r?->successful()) {
+                        $enviados++;
+                        if ($a->GoogleEventId !== $this->idEvento($a)) {
+                            $a->GoogleEventId = $this->idEvento($a);
+                            $a->saveQuietly();
+                        }
+                    } elseif ($devagar($r) && $tentativa < 3 && microtime(true) - $inicio < 20) { // sem estourar os 30 s da requisição
+                        $esperar->push($a);
+                    } else {
+                        $falha ??= $r ? $r->status().' '.mb_substr($r->body(), 0, 300) : 'sem resposta do Google';
+                    }
+                }
+
+                $lote = $esperar;
+                if ($lote->isNotEmpty()) {
+                    usleep((2 ** $tentativa) * 500_000); // 0,5 s, 1 s, 2 s
+                }
+            }
+        }
+
+        if ($falha !== null) {
+            Log::warning('Google Agenda: atendimentos não enviados ao conectar.', [
+                'enviados' => $enviados, 'total' => $atendimentos->count(), 'exemplo' => $falha,
+            ]);
+        }
+
+        return $enviados;
+    }
+
+    /** Id previsível do evento, para não precisar guardar um id por agenda. */
+    private function idEvento(Atendimento $a): string
+    {
+        return 'prodente'.str_pad((string) $a->Codigo, 8, '0', STR_PAD_LEFT);
     }
 
     /** Cria, atualiza ou remove o evento deste atendimento em todas as agendas conectadas. */
@@ -94,7 +215,8 @@ class GoogleCalendar
             return;
         }
         $a->loadMissing('tipo', 'paciente');
-        $idEvento = 'prodente'.str_pad((string) $a->Codigo, 8, '0', STR_PAD_LEFT); // id previsível, sem guardar um por agenda
+        $idEvento = $this->idEvento($a);
+        $enviou = false;
 
         foreach (IntegracaoGoogle::all() as $integracao) {
             try {
@@ -113,13 +235,15 @@ class GoogleCalendar
                     $resp = $req->put("{$url}/{$idEvento}", $evento);
                 }
                 $resp->throw();
+                $enviou = true;
             } catch (\Throwable $e) {
                 // A agenda do Google é um "extra": se falhar, o atendimento continua salvo.
                 report($e);
             }
         }
 
-        if (! $excluido && $a->GoogleEventId !== $idEvento) {
+        // Só marca como "na agenda Google" se o Google aceitou de fato.
+        if (! $excluido && $enviou && $a->GoogleEventId !== $idEvento) {
             $a->GoogleEventId = $idEvento;
             $a->saveQuietly();
         }

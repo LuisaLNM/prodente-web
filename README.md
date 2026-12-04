@@ -76,7 +76,7 @@ Recriar o banco do zero com os dados de exemplo (dentro de `backend`):
 php artisan migrate:fresh --database=migrator --seed
 ```
 
-Rodar os testes automáticos (35 testes: segurança, regras da agenda, ordem das ações e CPF; dentro de `backend`):
+Rodar os testes automáticos (40 testes: segurança, regras da agenda, ordem das ações, CPF e Google Agenda simulado; dentro de `backend`):
 ```powershell
 php artisan test
 ```

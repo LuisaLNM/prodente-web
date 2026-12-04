@@ -38,13 +38,16 @@ function Integracoes() {
         queryFn: async () => (await api.get<StatusGoogle>('/google')).data,
     });
 
-    // Volta do Google: /painel/integracoes?google=ok|erro|cancelado
+    // Volta do Google: /painel/integracoes?google=ok|erro|cancelado|sem-permissao (&enviados=N)
     useEffect(() => {
         const r = params.get('google');
         if (!r || avisado.current) return;
         avisado.current = true;
-        if (r === 'ok') toast('Google Agenda conectado!');
+        const enviados = Number(params.get('enviados') ?? 0);
+        if (r === 'ok')
+            toast(enviados > 0 ? `Google Agenda conectado! ${enviados} atendimento${enviados > 1 ? 's' : ''} enviado${enviados > 1 ? 's' : ''} para a agenda.` : 'Google Agenda conectado!');
         else if (r === 'cancelado') toast('Conexão com o Google cancelada.', 'info');
+        else if (r === 'sem-permissao') toast('O Google não liberou o acesso à agenda. Conecte de novo e marque a caixa de acesso ao Google Agenda.', 'erro');
         else toast('Não foi possível conectar ao Google. Tente de novo.', 'erro');
         setParams({}, { replace: true });
         qc.invalidateQueries({ queryKey: ['google'] });
