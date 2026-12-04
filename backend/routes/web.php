@@ -1,10 +1,11 @@
 <?php
 
 use App\Http\Controllers\GoogleController;
+use App\Http\Middleware\UsuarioAtivo;
 use Illuminate\Support\Facades\Route;
 
 // OAuth do Google: precisam ser páginas "de verdade" (o navegador sai do site e volta).
-Route::middleware(['auth', 'can:admin'])->group(function () {
+Route::middleware(['auth', UsuarioAtivo::class, 'can:admin'])->group(function () {
     Route::get('google/conectar', [GoogleController::class, 'conectar']);
     Route::get('google/callback', [GoogleController::class, 'callback']);
 });

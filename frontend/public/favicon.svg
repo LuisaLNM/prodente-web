@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -11 67 67">
+  <!-- Ícone da aba: o símbolo da logo Prodente (mesmo desenho de src/lib/Logo.tsx).
+       O verde muda com o tema do navegador para ter contraste nos dois. -->
+  <style>
+    g { fill: #0B8A58; stroke: #0B8A58; }
+    @media (prefers-color-scheme: dark) { g { fill: #34D399; stroke: #34D399; } }
+  </style>
+  <g transform="rotate(45 24.5 22.5)" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M0 0H43V34H16V21H23V27H36V8H0Z"/>
+    <path d="M49 45H6V11H33V24H26V18H13V37H49Z"/>
+  </g>
+</svg>

@@ -297,4 +297,69 @@ class SegurancaTest extends TestCase
     {
         $this->getJson('/api/admin/.env')->assertStatus(404)->assertExactJson(['message' => 'Não encontrado.']);
     }
+
+    public function test_registro_inexistente_nao_revela_nome_da_classe(): void
+    {
+        // Sem o tratamento, o Laravel responderia "No query results for model [App\Models\Paciente] ...".
+        $this->actingAs($this->admin());
+        $this->getJson('/api/pacientes/00000000-0000-4000-8000-000000000000')
+            ->assertStatus(404)->assertExactJson(['message' => 'Não encontrado.']);
+        $this->getJson('/api/atendimentos/999999')->assertStatus(404)->assertExactJson(['message' => 'Não encontrado.']);
+    }
+
+    public function test_mensagens_de_erro_em_portugues(): void
+    {
+        // Validação: frase em português, não a chave "validation.required".
+        $this->postJson('/api/publico/agendamentos', [])
+            ->assertStatus(422)->assertJsonPath('errors.nome.0', 'Preencha o nome.');
+        $this->getJson('/api/me')->assertStatus(401)->assertJsonPath('message', 'Faça login para continuar.');
+    }
+
+    // ---------- Ordem das ações (o que o site não deixa, o servidor também não aceita) ----------
+
+    public function test_agendamento_publico_respeita_a_janela_de_60_dias(): void
+    {
+        // O calendário do site só mostra 60 dias; chamando a API direto também não pode passar disso.
+        $longe = now()->startOfDay()->addDays(90);
+        while ($longe->isWeekend()) {
+            $longe->addDay();
+        }
+        $this->postJson('/api/publico/agendamentos', $this->agendamento(['data' => $longe->toDateString(), 'hora' => '08:00']))
+            ->assertStatus(422)->assertJsonValidationErrors('data');
+        $this->assertStringContainsString('Só é possível agendar até', $this->postJson('/api/publico/agendamentos',
+            $this->agendamento(['data' => $longe->toDateString(), 'hora' => '08:00']))->json('errors.data.0'));
+    }
+
+    public function test_agendamento_publico_fora_do_expediente_explica_o_motivo(): void
+    {
+        $domingo = now()->startOfDay()->next(Carbon::SUNDAY);
+        $msg = $this->postJson('/api/publico/agendamentos', $this->agendamento(['data' => $domingo->toDateString(), 'hora' => '09:00']))
+            ->assertStatus(422)->json('errors.hora.0');
+        $this->assertStringContainsString('fora do expediente', $msg); // e não "acabou de ser ocupado"
+    }
+
+    public function test_nao_marca_concluido_ou_falta_antes_do_horario(): void
+    {
+        $this->actingAs($this->recepcao());
+        $dia = $this->proximoDiaUtil(3);
+        Atendimento::whereDate('DataHora', $dia)->delete();
+        $id = $this->postJson('/api/atendimentos', [
+            'paciente' => Paciente::find('15881399803')->Uuid, 'tipo' => 1, 'data' => $dia->toDateString(), 'hora' => '08:00',
+        ])->assertCreated()->json('data.id');
+
+        $this->putJson("/api/atendimentos/{$id}", ['status' => 'Concluido'])->assertJsonValidationErrors('status');
+        $this->putJson("/api/atendimentos/{$id}", ['status' => 'Faltou'])->assertJsonValidationErrors('status');
+        $this->putJson("/api/atendimentos/{$id}", ['status' => 'Cancelado'])->assertOk(); // cancelar pode
+    }
+
+    public function test_usuario_desativado_perde_o_acesso_na_hora(): void
+    {
+        $u = $this->recepcao();
+        $this->actingAs($u)->getJson('/api/me')->assertOk();
+
+        // O Admin desativa a conta enquanto a pessoa ainda está com o painel aberto.
+        $u->forceFill(['Ativo' => false])->save();
+
+        $this->getJson('/api/me')->assertStatus(401)->assertJsonPath('message', 'Seu acesso foi desativado. Fale com o administrador.');
+    }
 }

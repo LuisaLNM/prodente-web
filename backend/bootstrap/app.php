@@ -8,10 +8,14 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -38,6 +42,32 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Erros "comuns" da API: mensagem curta em português, sem detalhes internos.
+        // (O 404 padrão diria "No query results for model [App\Models\Paciente] ...",
+        // revelando o nome da classe e o valor procurado.)
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+            [$status, $mensagem] = match (true) {
+                $e instanceof ModelNotFoundException, $e instanceof NotFoundHttpException => [404, 'Não encontrado.'],
+                $e instanceof AuthenticationException => [401, 'Faça login para continuar.'],
+                $e instanceof AuthorizationException, $e instanceof AccessDeniedHttpException => [403, 'Você não tem permissão para esta ação.'],
+                $e instanceof TokenMismatchException, $e instanceof HttpExceptionInterface && $e->getStatusCode() === 419 => [419, 'Sua sessão expirou. Recarregue a página.'],
+                $e instanceof ThrottleRequestsException => [429, 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.'],
+                default => [null, null],
+            };
+            if (! $status) {
+                return null;
+            }
+            $resposta = response()->json(['message' => $mensagem], $status);
+            if ($e instanceof ThrottleRequestsException) {
+                $resposta->headers->add($e->getHeaders()); // Retry-After: quantos segundos esperar
+            }
+
+            return $resposta;
+        });
 
         // Os triggers do banco usam SIGNAL SQLSTATE '45000' com mensagens escritas por nós
         // (ex.: "Conflito de horário"). Essas podem ir para a tela, como erro 422.

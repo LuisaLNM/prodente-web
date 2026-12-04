@@ -56,6 +56,7 @@ class AtendimentoController extends Controller
         $v = $request->validated();
         $tipo = TipoAtendimento::findOrFail($v['tipo']);
         $inicio = Carbon::parse("{$v['data']} {$v['hora']}");
+        $this->exigirHorarioPassado($v['status'] ?? 'Agendado', $inicio);
 
         $a = Cache::lock('agenda', 10)->block(5, function () use ($v, $tipo, $inicio, $request) {
             // A equipe pode lançar atendimento retroativo (ex.: esqueceu de registrar ontem).
@@ -100,6 +101,9 @@ class AtendimentoController extends Controller
 
             $mudouHorario = ! $inicio->equalTo($atendimento->DataHora) || $tipo->Codigo !== $atendimento->CodTipo;
             $voltouAValer = $atendimento->Status === 'Cancelado' && ($v['status'] ?? 'Cancelado') !== 'Cancelado';
+            if (isset($v['status']) || $mudouHorario) {
+                $this->exigirHorarioPassado($v['status'] ?? $atendimento->Status, $inicio);
+            }
             if (($mudouHorario || $voltouAValer) && ($v['status'] ?? $atendimento->Status) !== 'Cancelado'
                 && ! $this->agenda->cabe($inicio, $tipo->Duracao, $atendimento->Codigo, true)) {
                 throw ValidationException::withMessages(['hora' => 'Horário indisponível: fora do expediente ou ocupado.']);
@@ -130,6 +134,16 @@ class AtendimentoController extends Controller
         LogAuditoria::registrar('excluiu', 'atendimento', (string) $atendimento->Codigo);
 
         return response()->json(null, 204);
+    }
+
+    /** "Concluído" e "Faltou" só fazem sentido depois que chegou a hora do atendimento. */
+    private function exigirHorarioPassado(string $status, Carbon $inicio): void
+    {
+        if (in_array($status, ['Concluido', 'Faltou'], true) && $inicio->isFuture()) {
+            throw ValidationException::withMessages([
+                'status' => 'Só dá para marcar "Concluído" ou "Faltou" depois do horário do atendimento.',
+            ]);
+        }
     }
 
     /** GET /api/agenda/horarios?tipo=2&data=2026-12-03&ignorar=15  (painel: permite remarcar) */

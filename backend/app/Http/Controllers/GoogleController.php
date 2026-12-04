@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Atendimento;
 use App\Models\IntegracaoGoogle;
 use App\Models\LogAuditoria;
 use App\Services\GoogleCalendar;
@@ -51,25 +50,36 @@ class GoogleController extends Controller
         }
 
         try {
-            [$refresh, $email] = $this->google->trocarCodigo((string) $request->query('code'));
+            $tokens = $this->google->trocarCodigo((string) $request->query('code'));
         } catch (\Throwable $e) {
             report($e);
 
             return redirect()->away(config('app.frontend_url').'/painel/integracoes?google=erro');
         }
 
-        IntegracaoGoogle::updateOrCreate(
+        // A pessoa entrou, mas desmarcou a permissão da agenda na tela do Google:
+        // não adianta conectar (todo envio daria 403). Desfaz e explica o que marcar.
+        if (! $tokens['agenda']) {
+            try {
+                $this->google->revogarToken($tokens['refresh']);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            return redirect()->away(config('app.frontend_url').'/painel/integracoes?google=sem-permissao');
+        }
+
+        $integracao = IntegracaoGoogle::updateOrCreate(
             ['CodUsuario' => $request->user()->Codigo],
-            ['RefreshToken' => $refresh, 'EmailGoogle' => $email, 'CalendarId' => 'primary'],
+            ['RefreshToken' => $tokens['refresh'], 'EmailGoogle' => $tokens['email'], 'CalendarId' => 'primary'],
         );
+        $this->google->guardarAcesso($integracao, $tokens['acesso']);
         LogAuditoria::registrar('google_conectou', 'usuario', (string) $request->user()->Codigo);
 
-        // Envia para a agenda os atendimentos futuros já marcados.
-        Atendimento::where('DataHora', '>=', now()->startOfDay())->where('Status', 'Agendado')
-            ->orderBy('DataHora')->limit(60)->get()
-            ->each(fn ($a) => $this->google->sincronizar($a));
+        // Envia para a agenda os atendimentos futuros já marcados (em paralelo, ver enviarFuturos).
+        $enviados = $this->google->enviarFuturos($integracao);
 
-        return redirect()->away(config('app.frontend_url').'/painel/integracoes?google=ok');
+        return redirect()->away(config('app.frontend_url').'/painel/integracoes?google=ok&enviados='.$enviados);
     }
 
     /** DELETE /api/google */

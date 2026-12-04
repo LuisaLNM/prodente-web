@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -37,7 +38,7 @@ class PublicoController extends Controller
     public function calendario(Request $request): JsonResponse
     {
         $v = $request->validate([
-            'tipo' => ['required', 'integer', 'exists:tipo_atendimento,Codigo'],
+            'tipo' => ['required', 'integer', Rule::exists('tipo_atendimento', 'Codigo')->where('Ativo', true)],
             'mes' => ['required', 'date_format:Y-m'],
         ]);
         $duracao = TipoAtendimento::findOrFail($v['tipo'])->Duracao;
@@ -55,7 +56,7 @@ class PublicoController extends Controller
     public function horarios(Request $request): JsonResponse
     {
         $v = $request->validate([
-            'tipo' => ['required', 'integer', 'exists:tipo_atendimento,Codigo'],
+            'tipo' => ['required', 'integer', Rule::exists('tipo_atendimento', 'Codigo')->where('Ativo', true)],
             'data' => ['required', 'date_format:Y-m-d'],
         ]);
         $data = Carbon::parse($v['data'])->startOfDay();
@@ -90,6 +91,12 @@ class PublicoController extends Controller
 
         $tipo = TipoAtendimento::findOrFail($v['tipo']);
         $inicio = Carbon::parse("{$v['data']} {$v['hora']}");
+
+        // Horário que nem existe na grade (domingo, almoço, 08:10, depois das 18h...).
+        $grade = $this->agenda->horariosLivres($inicio->copy()->startOfDay(), $tipo->Duracao, null, false, []);
+        if (! in_array($inicio->hour * 60 + $inicio->minute, $grade, true)) {
+            throw ValidationException::withMessages(['hora' => 'Horário fora do expediente da clínica. Escolha um dos horários da lista.']);
+        }
 
         // Trava para dois visitantes não pegarem o mesmo horário ao mesmo tempo.
         $atendimento = Cache::lock('agenda', 10)->block(5, function () use ($v, $tipo, $inicio, $request) {
